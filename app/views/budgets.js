@@ -8,15 +8,21 @@ export function renderBudgets(container, ctx) {
   const summary = getMonthSummary(state.activeMonth);
   const categories = getExpenseCategories();
 
-  const rows = categories.map((cat) => {
-    const limit = state.budgets[cat.id] || 0;
-    const spent = summary.byCategory[cat.id] || 0;
-    const pct = limit > 0 ? (spent / limit) * 100 : 0;
-    const diff = limit - spent;
-    const isOver = limit > 0 && spent > limit && cat.id !== 'savings';
-    const isNear = !isOver && pct >= 80 && cat.id !== 'savings';
-    return { cat, limit, spent, pct, diff, isOver, isNear };
-  });
+  const rows = categories
+    .map((cat) => {
+      const limit = state.budgets[cat.id] || 0;
+      const spent = summary.byCategory[cat.id] || 0;
+      const pct = limit > 0 ? (spent / limit) * 100 : 0;
+      const diff = limit - spent;
+      const isOver = limit > 0 && spent > limit && cat.id !== 'savings';
+      const isNear = !isOver && pct >= 80 && cat.id !== 'savings';
+      return { cat, limit, spent, pct, diff, isOver, isNear };
+    })
+    .sort((a, b) => {
+      if (a.cat.id === 'savings' && b.cat.id !== 'savings') return 1;
+      if (b.cat.id === 'savings' && a.cat.id !== 'savings') return -1;
+      return b.pct - a.pct;
+    });
 
   const totalBudget = rows.reduce((s, r) => s + r.limit, 0);
   const totalUsed = rows.reduce((s, r) => s + r.spent, 0);

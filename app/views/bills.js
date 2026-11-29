@@ -1,9 +1,61 @@
-// Recurring Bills view: monthly obligations with due dates, paid/unpaid toggle, and add/remove bill controls.
+// Recurring Bills view v2: Month Calendar Grid with due dates pinned to their dates + interactive bill list below.
 
-import { escapeHtml, formatMonthLabel, formatRp } from '../format.js';
+import { escapeHtml, formatMonthLabel, formatRp, formatRpCompact } from '../format.js';
 import { addBill, deleteBill, getCategoryMeta, getExpenseCategories, getState, toggleBillPaid } from '../store.js';
 
 let billTab = 'all';
+
+function renderMonthCalendar(ym, bills) {
+  const [year, month] = String(ym).split('-').map(Number);
+  const firstDow = new Date(year, month - 1, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const byDay = new Map();
+  for (const b of bills) {
+    const d = Math.min(daysInMonth, Math.max(1, Number(b.dueDay) || 1));
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(b);
+  }
+
+  const cells = [];
+  for (let i = 0; i < firstDow; i++) {
+    cells.push('<div class="cal-cell cal-empty" aria-hidden="true"></div>');
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dayBills = byDay.get(day) || [];
+    const isPayday = day === 25;
+    cells.push(`
+      <div class="cal-cell ${dayBills.length ? 'cal-has-bill' : ''} ${isPayday ? 'cal-payday' : ''}">
+        <div class="cal-day-head">
+          <span class="cal-day-num">${day}</span>
+          ${isPayday ? '<span class="cal-payday-tag">Gajian</span>' : ''}
+        </div>
+        <div class="cal-pills">
+          ${dayBills
+            .map(
+              (b) => `
+                <div class="cal-bill-chip ${b.paid ? 'is-paid' : 'is-unpaid'}" title="${escapeHtml(b.name)} — ${escapeHtml(formatRp(b.amount))}">
+                  <span>${escapeHtml(b.vendor.split(' ')[0])}</span>
+                  <strong class="num">${escapeHtml(formatRpCompact(b.amount))}</strong>
+                </div>
+              `,
+            )
+            .join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  const headers = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    .map((d) => `<div class="cal-dow">${d}</div>`)
+    .join('');
+
+  return `
+    <div class="cal-grid">
+      ${headers}
+      ${cells.join('')}
+    </div>
+  `;
+}
 
 export function renderBills(container, ctx) {
   const state = getState();
@@ -19,7 +71,7 @@ export function renderBills(container, ctx) {
     billTab === 'unpaid' ? unpaidBills : billTab === 'paid' ? paidBills : sortedBills;
 
   container.innerHTML = `
-    <section class="kpi-grid">
+    <section class="kpi-grid kpi-compact">
       <article class="kpi-card">
         <span class="kpi-label">Total Monthly Bills</span>
         <span class="kpi-value num">${escapeHtml(formatRp(totalMonthly))}</span>
@@ -42,11 +94,25 @@ export function renderBills(container, ctx) {
       </article>
     </section>
 
+    <section class="panel sketch-panel">
+      <div class="panel-header" style="margin-bottom:10px;">
+        <div>
+          <h2 class="panel-title">Bill Calendar — ${escapeHtml(formatMonthLabel(state.activeMonth))}</h2>
+          <p class="panel-subtitle">Due dates placed on calendar · Payday marked on the 25th</p>
+        </div>
+        <div class="chart-legend" style="margin-top:0;">
+          <span class="chart-legend-item"><span class="legend-swatch" style="background:#1D7A56"></span>Paid</span>
+          <span class="chart-legend-item"><span class="legend-swatch" style="background:#D96B43"></span>Unpaid</span>
+        </div>
+      </div>
+      ${renderMonthCalendar(state.activeMonth, sortedBills)}
+    </section>
+
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">Monthly Bill Schedule — ${escapeHtml(formatMonthLabel(state.activeMonth))}</h2>
-          <p class="panel-subtitle">Toggle a bill to mark it paid and optionally log it to your ledger</p>
+          <h2 class="panel-title">Monthly Bill Schedule</h2>
+          <p class="panel-subtitle">Toggle a bill to mark it paid and log it to your ledger</p>
         </div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <div class="tabs" role="tablist">

@@ -20,6 +20,7 @@ const ROUTE_TITLES = {
   budgets: 'Monthly Budgets',
   bills: 'Recurring Bills',
   goals: 'Savings Goals',
+  plan: 'Rencana & Proyeksi',
   reports: 'Monthly Reports',
 };
 
@@ -183,6 +184,8 @@ async function loadViewRenderer(route) {
       return (await import('./views/bills.js')).renderBills;
     case 'goals':
       return (await import('./views/goals.js')).renderGoals;
+    case 'plan':
+      return (await import('./views/plan.js')).renderPlan;
     case 'reports':
       return (await import('./views/reports.js')).renderReports;
     default:

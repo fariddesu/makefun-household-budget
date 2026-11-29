@@ -1,6 +1,6 @@
 // Reports view: 6-month trend chart, monthly comparison table, category share, and print/CSV export.
 
-import { renderTrendChart } from '../charts.js';
+import { renderCategoryDonut, renderTrendChart } from '../charts.js';
 import { csvEscape, escapeHtml, formatMonthLabel, formatPercent, formatRp } from '../format.js';
 import { getExpenseCategories, getMonthSummary, getSixMonthTrend, getState } from '../store.js';
 
@@ -67,7 +67,7 @@ export function renderReports(container, ctx) {
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel sketch-panel">
       <div class="panel-header">
         <div>
           <h2 class="panel-title">6-Month Cash Flow &amp; Savings Trend</h2>
@@ -79,6 +79,33 @@ export function renderReports(container, ctx) {
         <span class="chart-legend-item"><span class="legend-swatch" style="background:#1B5E4B"></span>Monthly Income</span>
         <span class="chart-legend-item"><span class="legend-swatch" style="background:#D96B43"></span>Living Expenses</span>
         <span class="chart-legend-item"><span class="legend-swatch" style="background:#E09F3E"></span>Net Saved (Income &minus; Living Expenses)</span>
+      </div>
+    </section>
+
+    <section class="panel sketch-panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Category Breakdown — ${escapeHtml(formatMonthLabel(state.activeMonth))}</h2>
+          <p class="panel-subtitle">Share of living expenses across household categories</p>
+        </div>
+      </div>
+      <div class="donut-layout">
+        <div>${renderCategoryDonut(livingCats.filter((c) => c.spent > 0).map((c) => ({ ...c, amount: c.spent })), activeSummary.livingExpenses)}</div>
+        <div class="legend-list">
+          ${livingCats
+            .filter((c) => c.spent > 0)
+            .map((item) => {
+              const pct = activeSummary.livingExpenses > 0 ? (item.spent / activeSummary.livingExpenses) * 100 : 0;
+              return `
+                <div class="legend-row">
+                  <span class="legend-swatch" style="background:${item.color}"></span>
+                  <span class="legend-name">${escapeHtml(item.label)}</span>
+                  <span class="legend-amount num">${escapeHtml(formatRp(item.spent))}<span class="legend-pct">${pct.toFixed(0)}%</span></span>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
       </div>
     </section>
 

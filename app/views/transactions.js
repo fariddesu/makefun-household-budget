@@ -1,13 +1,10 @@
-// Transactions ledger view: search, month/category/type filters, add/edit/delete entries.
+// Transactions ledger view v2: category summary strip (hand-drawn mini bars + top-3 categories),
+// search, month/category/type filters, and add/edit/delete entries.
 
+import { renderMiniCategoryBars } from '../charts.js';
 import { escapeHtml, formatDateShort, formatMonthLabel, formatRp } from '../format.js';
 import { CATEGORIES } from '../seed.js';
-import {
-  deleteTransaction,
-  getAvailableMonths,
-  getCategoryMeta,
-  getState,
-} from '../store.js';
+import { deleteTransaction, getAvailableMonths, getCategoryMeta, getState } from '../store.js';
 
 let filterState = {
   search: '',
@@ -39,7 +36,49 @@ export function renderTransactions(container, ctx) {
   const totalIncome = filtered.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
   const totalOutflow = filtered.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
 
+  const catTotals = new Map();
+  for (const tx of filtered) {
+    if (tx.type !== 'expense') continue;
+    catTotals.set(tx.category, (catTotals.get(tx.category) || 0) + tx.amount);
+  }
+  const topCategories = [...catTotals.entries()]
+    .map(([id, amount]) => {
+      const meta = getCategoryMeta(id);
+      return { id, label: meta.label, color: meta.color, amount };
+    })
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+
   container.innerHTML = `
+    <section class="panel sketch-panel">
+      <div class="tx-summary-strip">
+        <div>
+          <div class="kpi-label" style="margin-bottom:4px;">Top 3 Outflow Categories (Filtered)</div>
+          <div class="tx-top3-pills">
+            ${
+              topCategories.length
+                ? topCategories
+                    .map(
+                      (c, idx) => `
+                        <div class="top3-pill">
+                          <span class="top3-rank">#${idx + 1}</span>
+                          <span class="cat-dot" style="background:${c.color}"></span>
+                          <span class="top3-name">${escapeHtml(c.label)}</span>
+                          <strong class="num">${escapeHtml(formatRp(c.amount))}</strong>
+                        </div>
+                      `,
+                    )
+                    .join('')
+                : '<span class="tx-meta">No expense entries in current filter.</span>'
+            }
+          </div>
+        </div>
+        <div class="tx-mini-chart">
+          ${renderMiniCategoryBars(topCategories)}
+        </div>
+      </div>
+    </section>
+
     <section class="panel">
       <div class="panel-header">
         <div>
